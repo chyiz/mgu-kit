@@ -233,7 +233,7 @@ def build_ui(spec):
     xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<application>']
     ui = {'schemaVersion': '1.3.0', 'containers': {}}
     screens = list(spec.get('screens', []))
-    if spec.get('settings') and not any(bool(sc.get('settings')) for sc in screens):
+    if spec.get('settings') and not any(bool(sc.get('settings')) or sc.get('name') == 'SETTINGS' for sc in screens):
         screens.append({'name': 'SETTINGS', 'kind': 'settings', 'title': 'Settings'})
 
     # Pre-assign container IDs so player <-> toolBar, videoPlayer <-> toolBar,

@@ -235,6 +235,27 @@ test('build.py packages all container kinds (player, toolBar, popUp, overlay, li
     const zh = JSON.parse(cp.execFileSync('tar', ['-xOzf', tgzPath, 'package/rhmiData/variantGroups/Common/texts/zh_CN.json'], { encoding: 'utf8' }));
     assert(Object.values(zh).includes('演示应用'), 'missing zh_CN RHMI translation');
 
+    // Verify custom SETTINGS screen without settings:true does not append duplicate SETTINGS container
+    const appRepo2 = path.join(tmpRoot, 'custom-settings-repo');
+    const adir2 = path.join(appRepo2, 'apps', 'custom_set');
+    fs.mkdirSync(adir2, { recursive: true });
+    fs.writeFileSync(path.join(adir2, 'icon.png'), TINY_PNG);
+    fs.writeFileSync(path.join(adir2, 'app.json'), JSON.stringify({
+        id: 'custom_set', title: 'Custom', version: '0.1.0', loggingId: 'OA7X',
+        settings: [{ key: 'k', label: 'K', type: 'bool', default: false }],
+        screens: [
+            { name: 'MAIN', kind: 'menu', items: [['button', 'B', 'Go']] },
+            { name: 'SETTINGS', kind: 'menu', items: [['button', 'S', 'Custom']] },
+        ],
+    }));
+    fs.writeFileSync(path.join(adir2, 'main.js'), "'use strict';\nrequire('./kit/mgu').run({ start: function () {} });\n");
+    cp.execFileSync('python3', [BUILD_PY, '--app-root', appRepo2, '--omit-sdk', 'custom_set'], { stdio: 'pipe' });
+    const ui2 = JSON.parse(cp.execFileSync('tar', [
+        '-xOzf', path.join(appRepo2, 'dist', 'custom_set@0.1.0.tgz'),
+        'package/rhmiData/uiDescriptions/ID7/uiDescription.json',
+    ], { encoding: 'utf8' }));
+    assert.strictEqual(Object.keys(ui2.containers).length, 2, 'must not create duplicate SETTINGS container');
+
     // 2. Boot staged app inside hu_mock.js
     const dataDir = fs.mkdtempSync(path.join(tmpRoot, 'hu-data-'));
     const hu = headUnit(path.join(appRepo, 'dist', 'demo_app'), { dataDir });
