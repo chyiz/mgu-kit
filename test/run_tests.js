@@ -262,6 +262,64 @@ test('build.py packages all container kinds (player, toolBar, popUp, overlay, li
     hu.start();
     await new Promise((r) => setTimeout(r, 30));
     assert.strictEqual(hu.ui.comp('HDR').cells['0:Text'], 'Ready function function');
+    assert.strictEqual(pkg.oapAppSettings.priority, 'PRIO_LOW', 'default priority stays PRIO_LOW');
+    assert.strictEqual(pkg.oapAppSettings.backgroundPriority, 200, 'default backgroundPriority stays 200');
+
+    // 3. Optional priority / backgroundPriority override in app.json
+    const appRepo3 = path.join(tmpRoot, 'prio-app-repo');
+    const adir3 = path.join(appRepo3, 'apps', 'prio_app');
+    fs.mkdirSync(adir3, { recursive: true });
+    fs.writeFileSync(path.join(adir3, 'icon.png'), TINY_PNG);
+    fs.writeFileSync(path.join(adir3, 'app.json'), JSON.stringify({
+        id: 'prio_app', title: 'Prio', version: '0.1.0', loggingId: 'OA7P',
+        autostart: true, priority: 'PRIO_MEDIUM', backgroundPriority: 150,
+        screens: [{ name: 'MAIN', kind: 'menu', items: [['button', 'B', 'Go']] }],
+    }));
+    fs.writeFileSync(path.join(adir3, 'main.js'), "'use strict';\nrequire('./kit/mgu').run({ start: function () {} });\n");
+    cp.execFileSync('python3', [BUILD_PY, '--app-root', appRepo3, '--omit-sdk', 'prio_app'], { stdio: 'pipe' });
+    const pkg3 = JSON.parse(cp.execFileSync('tar', [
+        '-xOzf', path.join(appRepo3, 'dist', 'prio_app@0.1.0.tgz'), 'package/package.json',
+    ], { encoding: 'utf8' }));
+    assert.strictEqual(pkg3.oapAppSettings.priority, 'PRIO_MEDIUM');
+    assert.strictEqual(pkg3.oapAppSettings.backgroundPriority, 150);
+});
+
+test('signals.js nativeTick times out stalled cold-boot setup and unblocks queue', async () => {
+    const signals = require(path.join(ROOT, 'runtime', 'signals'));
+    let timedOut = false;
+    const stalled = signals.nativeTick(() => new Promise(() => {}), false, 40)
+        .catch((err) => { timedOut = /timed out/i.test(String(err && err.message || err)); });
+    const next = signals.nativeTick(() => Promise.resolve('unblocked'), false, 200);
+    await stalled;
+    const res = await next;
+    assert.strictEqual(timedOut, true, 'stalled setup call must reject on timeout');
+    assert.strictEqual(res, 'unblocked', 'subsequent setup calls must run once stalled job times out');
+});
+
+test('diag.js sleep guard uses monotonic clock immune to cold-boot wall-clock jumps', async () => {
+    const { Diag } = require(path.join(ROOT, 'runtime', 'diag'));
+    const handlers = {};
+    const mockSignals = {
+        watch: (iface, inst, h) => {
+            handlers[iface] = h;
+            return Promise.resolve({ shutdown: () => Promise.resolve() });
+        },
+        proxy: () => Promise.reject(new Error('no native someip in test')),
+    };
+    const d = new Diag(mockSignals, { info() {}, warn() {}, error() {} });
+    await d.init();
+    const realDateNow = Date.now;
+    try {
+        // Simulate cold-boot transition: brief USER_OFF / parked state at 2023 epoch, then +3 year RTC jump
+        Date.now = () => Date.UTC(2023, 0, 18, 8, 42, 21);
+        handlers['de.bmw.infotainment.lifecycle.lifecycle.Lifecycle'].powerStateDetailed(50);
+        handlers['de.bmw.infrastructure.VehicleCondition'].VehicleCondition({ statusConditionVehicle: 2 });
+        assert.strictEqual(d.parked(), false, 'must not be parked immediately');
+        Date.now = () => Date.UTC(2026, 11, 18, 8, 42, 21);
+        assert.strictEqual(d.parked(), false, '3-year wall-clock RTC jump must NEVER falsely trip parked()');
+    } finally {
+        Date.now = realDateNow;
+    }
 });
 
 (async () => {

@@ -1001,16 +1001,22 @@ def build_app(root, app_id, preview_only=False, omit_sdk=False, stub_sdk=False):
     locale_tables = load_rhmi_locale_tables(adir, strings)
 
     # --- source/ metadata & permissions ---
+    prio = spec.get('priority', 'PRIO_LOW')
+    if prio not in ('PRIO_LOW', 'PRIO_MEDIUM', 'PRIO_HIGH'):
+        raise SystemExit('%s: invalid priority %r (expected PRIO_LOW, PRIO_MEDIUM, or PRIO_HIGH)' % (app_id, prio))
+    bg_prio = int(spec.get('backgroundPriority', 200))
+    if bg_prio < 0 or bg_prio > 255:
+        raise SystemExit('%s: invalid backgroundPriority %r (expected 0..255)' % (app_id, bg_prio))
     oap_settings = {
         'maxDiskUsage': spec.get('maxDiskUsage', 20971520),
         'cpuLimit': spec.get('cpuLimit', 60),
         'memoryThresholdKB': spec.get('memoryKB', 196608),
-        'priority': 'PRIO_LOW',
+        'priority': prio,
         'visibility': 'FOREGROUND',
         'latencyClass': 'FOREGROUND',
         'loggingId': spec['loggingId'],
         'userLoginRequired': False,
-        'backgroundPriority': 200,
+        'backgroundPriority': bg_prio,
         'someipManifest': 'manifest.json',
     }
     if spec.get('startUpGroups'):

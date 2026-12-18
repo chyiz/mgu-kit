@@ -14,7 +14,8 @@
       "localPath": "runtime/readonly-diag.js",
       "commit": "aea1a9a1365811e80caa5298071a274818948999",
       "upstreamSha256": "14aae159c355070a855fd2604d474da3a5db3ea879104e853732ec18082512d1",
-      "sha256": "14aae159c355070a855fd2604d474da3a5db3ea879104e853732ec18082512d1",
+      "sha256": "83dfef79364400c9748830c0b5b7025a30d0da52eeac343231f5fc30782510d1",
+      "localPatch": "Use process.hrtime() monotonic clock for pacing/timing so cold-boot MGU RTC jumps cannot stall UDS queue",
       "license": "MIT"
     },
     {
@@ -32,7 +33,8 @@
       "localPath": "runtime/diag.js",
       "commit": "1c0d5d202ac18e57feb42a9d4ae89f6942d87fad",
       "upstreamSha256": "6bb572979855e44b1bcd82dd0682c25fe60fbe4509a1093653951b8d7bdba4b5",
-      "sha256": "6bb572979855e44b1bcd82dd0682c25fe60fbe4509a1093653951b8d7bdba4b5",
+      "sha256": "c14af6eb18d4fab11c0dd92e2eaae715145e12d655ff3f3857b3226258399fa6",
+      "localPatch": "Use process.hrtime() monotonic clock for parked/off/ignition grace windows so cold-boot MGU RTC jumps cannot falsely trip parked()",
       "license": "MIT"
     },
     {
